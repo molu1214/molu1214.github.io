@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>豆豆画板 · 拼豆图纸生成器</title>
+<style>
+  :root{
+    --bg:#f7f2ea;
+    --card:#fffdf9;
+    --ink:#2f2a23;
+    --muted:#8a7f6f;
+    --line:#ece2d3;
+    --accent:#ef6a3a;
+    --accent-dark:#d5521f;
+    --accent-soft:#ffe7da;
+    --yellow:#f6b64a;
+    --green:#2f8f65;
+    --shadow:0 10px 30px rgba(90,60,25,.08);
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px;
+    line-height:1.65;
+    color:var(--ink);
+    background-color:var(--bg);
+    background-image:radial-gradient(rgba(239,106,58,.06) 1.6px, transparent 1.8px);
+    background-size:24px 24px;
+  }
+  button{font:inherit;cursor:pointer}
+  input,select{font:inherit;color:inherit}
+  [hidden]{display:none !important}
+  a{color:var(--accent-dark)}
+
+  /* ---------- 顶栏 ---------- */
+  .site-header{
+    position:sticky;top:0;z-index:30;
+    background:rgba(251,247,241,.88);
+    backdrop-filter:blur(12px);
+    border-bottom:1px solid rgba(120,95,60,.1);
+  }
+  .header-inner{
+    max-width:1220px;margin:0 auto;padding:12px 22px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{
+    width:42px;height:42px;border-radius:50%;position:relative;flex:0 0 auto;
+    background:radial-gradient(circle at 35% 30%, #ffa978, var(--accent) 55%, #d95a28);
+    box-shadow:inset 0 -5px 8px rgba(0,0,0,.16),0 5px 12px rgba(239,106,58,.28);
+  }
+  .logo::after{
+    content:"";position:absolute;inset:34%;border-radius:50%;
+    background:#fff7ee;box-shadow:inset 0 2px 4px rgba(80,40,10,.35);
+  }
+  .brand h1{margin:0;font-size:19px;letter-spacing:.5px;line-height:1.25}
+  .brand p{margin:0;font-size:12px;color:var(--muted)}
+  .tabs{display:flex;gap:4px;background:#f0e7da;padding:4px;border-radius:999px}
+  .tab{
+    border:0;background:transparent;padding:8px 18px;border-radius:999px;
+    color:#6f6659;font-weight:600;font-size:14px;transition:.18s;display:inline-flex;align-items:center;gap:6px;
+  }
+  .tab:hover{color:var(--ink)}
+  .tab.active{background:#fff;color:var(--accent-dark);box-shadow:0 2px 8px rgba(80,50,20,.12)}
+  .badge{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:18px;height:18px;border-radius:999px;padding:0 5px;
+    font-size:11px;background:var(--accent);color:#fff;font-weight:700;
+  }
+
+  main{max-width:1220px;margin:0 auto;padding:20px 22px 30px}
+
+  /* ---------- 英雄区 ---------- */
+  .hero{
+    position:relative;overflow:hidden;
+    background:linear-gradient(120deg,#fff9f1 0%,#ffeadd 55%,#ffe1cd 100%);
+    border:1px solid #f3e1cf;border-radius:26px;
+    padding:30px 34px;margin-bottom:22px;
+    box-shadow:0 10px 30px rgba(150,100,50,.08);
+  }
+  .hero-content{position:relative;z-index:1;max-width:730px}
+  .hero-art{
+    position:absolute;right:34px;top:50%;width:220px;height:220px;
+    transform:translateY(-50%) rotate(-8deg);border-radius:20px;opacity:.34;pointer-events:none;
+    background-image:
+      radial-gradient(circle at center, rgba(255,255,255,.95) 5px, transparent 6px),
+      radial-gradient(circle at center, var(--accent) 12px, transparent 13px);
+    background-size:36px 36px;
+  }
+  .hero-badge{
+    display:inline-flex;align-items:center;gap:6px;
+    background:#fff;border:1px solid #f1dbc7;color:var(--accent-dark);
+    border-radius:999px;padding:4px 13px;font-size:12px;font-weight:600;
+  }
+  .hero h2{
+    font-size:clamp(26px,3.3vw,38px);line-height:1.28;margin:13px 0 8px;letter-spacing:.3px;
+  }
+  .hero h2 em{
+    font-style:normal;color:var(--accent-dark);
+    background:linear-gradient(transparent 66%, rgba(246,182,74,.52) 66%);
+    padding:0 2px;
+  }
+  .hero .lead{max-width:670px;color:#6f6354;margin:8px 0 16px;font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    background:rgba(255,255,255,.78);border:1px solid #f0dfcd;border-radius:999px;
+    padding:4px 12px;font-size:12.5px;color:#7a6a57;
+  }
+
+  /* ---------- 布局 ---------- */
+  .layout{display:grid;grid-template-columns:336px minmax(0,1fr);gap:20px;align-items:start}
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:20px;
+  }
+  .settings{position:sticky;top:80px}
+  .step-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:2px 0 12px}
+  .step-title + .step-title{margin-top:20px}
+  .num{
+    width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto;
+  }
+
+  /* ---------- 上传 ---------- */
+  .dropzone{
+    border:1.5px dashed #d9c9b4;border-radius:14px;background:#fffaf3;padding:12px;
+    text-align:center;transition:.18s;min-height:136px;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;outline:none;
+  }
+  .dropzone:hover,.dropzone:focus-visible,.dropzone.dragover{border-color:var(--accent);background:#fff3ea}
+  .drop-empty .drop-icon{font-size:30px;line-height:1.2}
+  .drop-empty p{margin:4px 0 2px;color:#5f5548;font-weight:600;font-size:13px}
+  .drop-empty small{color:#a09483;font-size:11.5px}
+  .drop-preview img{max-width:100%;max-height:180px;border-radius:10px;display:block;margin:0 auto;background:repeating-conic-gradient(#f6f0e6 0 25%, #fff 0 50%) 50%/16px 16px}
+  .image-info{margin-top:6px;font-size:11.5px;color:#a09483}
+  .link-btn{
+    border:0;background:transparent;color:var(--accent-dark);font-size:12.5px;font-weight:600;
+    text-decoration:underline;text-underline-offset:3px;padding:2px 6px;margin-top:4px;
+  }
+
+  /* ---------- 表单 ---------- */
+  .field{margin-bottom:14px}
+  .field > label,.field > .label{font-size:13px;font-weight:600;color:#5f5548;display:block;margin-bottom:6px}
+  .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+  .preset{
+    border:1px solid #eadfce;background:#fff;border-radius:9px;padding:6px 0;
+    font-size:12.5px;color:#6b5f50;transition:.15s;
+  }
+  .preset:hover{border-color:#d5c2a8}
+  .preset.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-dark);font-weight:700}
+  .size-row{display:flex;align-items:center;gap:6px;font-size:13px;color:#7a6f60;flex-wrap:wrap}
+  .size-row input{
+    width:66px;padding:6px 8px;border:1px solid #e6dccd;border-radius:8px;background:#fff;text-align:center;
+  }
+  .size-row input:focus,select:focus,.name-input:focus{outline:2px solid rgba(239,106,58,.25);outline-offset:1px}
+  select{
+    width:100%;padding:9px 10px;border:1px solid #e6dccd;border-radius:10px;background:#fff;
+  }
+  .check{display:flex;align-items:center;gap:8px;font-size:13.5px;color:#5d5346;margin:10px 0;cursor:pointer}
+  .check input{accent-color:var(--accent);width:16px;height:16px;flex:0 0 auto}
+  .check.inline{margin:0;font-size:13px;white-space:nowrap}
+  .hint{font-size:12px;color:#a09483;line-height:1.55;margin:6px 0 0}
+  .primary{
+    border:0;background:var(--accent);color:#fff;font-weight:700;border-radius:12px;
+    padding:11px 16px;box-shadow:0 6px 16px rgba(239,106,58,.25);transition:.16s;
+  }
+  .primary:hover{background:var(--accent-dark);transform:translateY(-1px)}
+  .primary:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+  .primary.big{width:100%;margin-top:6px;padding:13px 16px;font-size:15px}
+  .ghost{
+    border:1px solid #e3d6c4;background:#fff;color:#5d5346;border-radius:12px;
+    padding:9px 14px;font-weight:600;font-size:13px;transition:.15s;
+  }
+  .ghost:hover{border-color:#cbb89f;background:#fffaf3}
+  .ghost.danger{color:#b4462c;border-color:#f0c9bd}
+  .status{margin-top:8px;font-size:12.5px;color:var(--accent-dark);text-align:center}
+
+  /* ---------- 工作区 ---------- */
+  .workspace{min-height:460px}
+  .empty-workspace{
+    min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;color:#a29685;border:1.5px dashed #e6dac9;border-radius:16px;padding:30px;
+  }
+  .empty-workspace .big-emoji{font-size:44px;margin-bottom:6px}
+  .empty-workspace h3{color:#6d6253;margin:0 0 4px;font-size:16px}
+  .empty-workspace p{margin:0;font-size:13px;max-width:420px}
+
+  .editor-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .name-input{
+    width:min(100%,380px);font-size:19px;font-weight:700;border:1px solid transparent;border-radius:10px;
+    padding:4px 8px;background:transparent;color:var(--ink);
+  }
+  .name-input:hover,.name-input:focus{border-color:#e6dccd;background:#fffaf5;outline:none}
+  .matrix-stats{font-size:12.5px;color:#958a79;padding-left:8px;margin-top:2px}
+  .editor-actions{display:flex;gap:8px}
+
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    padding:10px 12px;background:#fbf6ee;border:1px solid #efe5d6;border-radius:14px;margin-bottom:10px;
+  }
+  .tool-group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tool{
+    border:1px solid #eadfce;background:#fff;border-radius:9px;padding:6px 10px;
+    font-size:13px;color:#5f5548;transition:.15s;
+  }
+  .tool:hover{border-color:#d6c4ad}
+  .tool.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tool:disabled{opacity:.38;cursor:not-allowed}
+  .zoom-group{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#867a69}
+  .zoom-group .tool{padding:5px 9px}
+  #zoomLabel{min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
+
+  .current-color{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:#7c7060;margin-bottom:10px}
+  .color-chip{
+    display:inline-flex;align-items:center;gap:7px;border:1px solid #e3d6c4;background:#fff;
+    border-radius:999px;padding:4px 12px 4px 5px;
+  }
+  .color-chip:hover{border-color:#cbb89f}
+  .color-chip i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.12);display:inline-block}
+  .color-chip b{font-size:13px}
+  .bead-progress{font-size:13px;color:var(--green);font-weight:700}
+
+  .canvas-wrap{
+    overflow:auto;max-height:72vh;background:#fffdf9;border:1px solid #efe5d6;border-radius:14px;
+    padding:14px;margin-bottom:16px;
+  }
+  #patternCanvas{
+    display:block;margin:0 auto;border-radius:4px;
+    box-shadow:0 2px 10px rgba(80,55,25,.08);
+    touch-action:none;cursor:crosshair;background:#fffdf9;
+  }
+
+  .workspace-bottom{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:16px;align-items:start}
+  .material-card,.export-card{background:#fbf7f0;border:1px solid #efe5d6;border-radius:14px;padding:14px}
+  .material-card h3,.export-card h3{font-size:14px;margin:0 0 8px}
+  .material-summary{font-size:12.5px;color:#938775;margin-bottom:8px}
+  .material-list{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;
+    max-height:270px;overflow:auto;padding-right:4px;
+  }
+  .material-item{
+    display:flex;align-items:center;gap:8px;border:1px solid #eadfce;background:#fff;
+    border-radius:9px;padding:5px 8px;text-align:left;font-size:12.5px;color:#554b3e;
+  }
+  .material-item:hover{border-color:#cdb99f}
+  .material-item.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(239,106,58,.12)}
+  .material-item .swatch{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.12);flex:0 0 auto}
+  .material-item .m-code{font-weight:700}
+  .material-item .m-count{margin-left:auto;color:#9a8d7b;white-space:nowrap}
+  .export-card .primary{width:100%;margin-top:8px}
+  .export-card .ghost{width:100%;margin-top:8px}
+  .export-card .check{margin:6px 0}
+
+  /* ---------- 小贴士 ---------- */
+  .tips{margin-top:20px}
+  .tips h3{font-size:16px;margin:0 0 10px}
+  .tips ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:8px 26px;font-size:13px;color:#6f6455}
+  .tips li{padding-left:18px;position:relative}
+  .tips li::before{content:"●";position:absolute;left:0;top:0;color:var(--accent);font-size:9px;line-height:2.7}
+
+  /* ---------- 图纸库 ---------- */
+  .section-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 4px 16px}
+  .section-head h2{margin:0;font-size:22px}
+  .section-head p{margin:0;color:#918574;font-size:13px}
+  .library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+  .lib-card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;
+  }
+  .lib-thumb{
+    background:#fffaf3;display:flex;align-items:center;justify-content:center;
+    padding:14px;border-bottom:1px solid #f0e5d6;min-height:170px;
+  }
+  .lib-thumb canvas{max-width:100%;max-height:150px;border-radius:6px;border:1px solid #eadfce;background:#fff}
+  .lib-body{padding:12px 14px 14px}
+  .lib-body h3{margin:0 0 4px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lib-body p{margin:2px 0;font-size:12px;color:#958a79}
+  .lib-actions{display:flex;gap:8px;margin-top:10px}
+  .lib-actions button{flex:1;padding:7px 8px}
+  .lib-progress{color:var(--green) !important;font-weight:600}
+
+  /* ---------- 对话框 ---------- */
+  .palette-dialog{
+    border:0;border-radius:20px;padding:0;width:min(780px,92vw);max-height:84vh;
+    box-shadow:0 30px 80px rgba(40,25,10,.3);color:var(--ink);background:var(--card);
+    overflow:hidden;
+  }
+  .palette-dialog::backdrop{background:rgba(40,28,16,.45);backdrop-filter:blur(2px)}
+  .dialog-head{
+    display:flex;align-items:center;justify-content:space-between;padding:14px 20px;
+    border-bottom:1px solid #f0e5d6;background:var(--card);
+  }
+  .dialog-head h3{margin:0;font-size:16px}
+  .dialog-head .ghost{padding:5px 12px}
+  #paletteList{padding:12px 20px 20px;overflow:auto;max-height:calc(84vh - 58px)}
+  .pal-group{margin-bottom:14px}
+  .pal-group h4{margin:4px 0 8px;font-size:12px;color:#9b8f7d;font-weight:600}
+  .pal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+  .swatch-btn{
+    display:flex;align-items:center;gap:6px;border:1px solid #eadfce;background:#fff;
+    border-radius:8px;padding:4px 6px;font-size:11.5px;color:#554b3e;
+  }
+  .swatch-btn i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.12);flex:0 0 auto}
+  .swatch-btn:hover{border-color:#cdb99f}
+  .swatch-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(239,106,58,.14)}
+
+  /* ---------- 其它 ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
+    background:#2f2a23;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:100;box-shadow:0 10px 30px rgba(0,0,0,.2);
+    max-width:80vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .site-footer{
+    max-width:920px;margin:26px auto 0;padding:0 22px 40px;text-align:center;
+    color:#a89c8b;font-size:12px;line-height:1.8;
+  }
+
+  @media (max-width: 980px){
+    .layout{grid-template-columns:1fr}
+    .settings{position:static}
+    .workspace-bottom{grid-template-columns:1fr}
+    .hero-art{display:none}
+    .hero .lead{max-width:none}
+  }
+  @media (max-width: 640px){
+    main{padding:14px}
+    .header-inner{padding:10px 14px}
+    .brand p{display:none}
+    .hero{padding:22px 20px;border-radius:20px}
+    .panel{padding:15px;border-radius:16px}
+    .tabs .tab{padding:7px 12px}
+    .tips ul{grid-template-columns:1fr}
+    .toolbar{padding:8px}
+    .name-input{font-size:17px}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>豆豆画板</h1>
+        <p>照片 → 拼豆图纸的小工具</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="主导航">
+      <button class="tab active" data-view="create" type="button">图片转图纸</button>
+      <button class="tab" data-view="library" type="button">我的图纸 <span id="libCount" class="badge" hidden>0</span></button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 生成页 ============ -->
+  <section id="view-create" class="view">
+    <section class="hero">
+      <div class="hero-art" aria-hidden="true"></div>
+      <div class="hero-content">
+        <span class="hero-badge">🫘 本地运行的拼豆图纸小工具</span>
+        <h2>把喜欢的照片，<br>变成<em>一颗一颗的拼豆图纸</em>。</h2>
+        <p class="lead">选一张图片，自动匹配 MARD 221 色号；格数、颜色数量和背景都能调，还能逐格修改、看材料清单、导出带色号的图纸。所有处理都在你的浏览器里完成，图片不会上传。</p>
+        <div class="chips">
+          <span class="chip">📐 8–200 格</span>
+          <span class="chip">🎨 MARD 221 色</span>
+          <span class="chip">✏️ 逐格编辑</span>
+          <span class="chip">🔒 图片不上传</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <!-- 设置 -->
+      <aside class="panel settings">
+        <div class="step-title"><span class="num">1</span> 选一张图片</div>
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="选择图片">
+          <input type="file" id="fileInput" accept="image/*" hidden>
+          <div id="dropEmpty" class="drop-empty">
+            <div class="drop-icon">🖼</div>
+            <p>点击选择图片</p>
+            <small>或拖到这里，也可以 Ctrl+V 粘贴</small>
+          </div>
+          <div id="dropPreview" class="drop-preview" hidden>
+            <img id="previewImg" alt="已选图片预览">
+            <div id="imageInfo" class="image-info"></div>
+            <button id="changeImg" class="link-btn" type="button">换一张</button>
+          </div>
+        </div>
+
+        <div class="step-title"><span class="num">2</span> 图纸设置</div>
+        <div class="field">
+          <label>底板尺寸（格）</label>
+          <div class="presets" id="presets"></div>
+          <div class="size-row">
+            <label for="colsInput">宽</label>
+            <input type="number" id="colsInput" min="8" max="200" value="50">
+            <span>×</span>
+            <label for="rowsInput">高</label>
+            <input type="number" id="rowsInput" min="8" max="200" value="50">
+            <span>格</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="maxColors">最多用多少种颜色</label>
+          <select id="maxColors">
+            <option value="0">不限制（颜色可能很多）</option>
+            <option value="8">8 色</option>
+            <option value="12">12 色</option>
+            <option value="16">16 色</option>
+            <option value="24" selected>24 色（推荐）</option>
+            <option value="32">32 色</option>
+            <option value="48">48 色</option>
+            <option value="64">64 色</option>
+            <option value="96">96 色</option>
+          </select>
+          <p class="hint">颜色越少越好拼。新手建议 16–24 色；手头豆子颜色有限时可以再调少一点。</p>
+        </div>
+        <label class="check"><input type="checkbox" id="removeBg"> 自动去掉四周的纯色背景（适合白底商品图）</label>
+        <button id="generateBtn" class="primary big" type="button" disabled>生成图纸 →</button>
+        <div id="genStatus" class="status" hidden></div>
+      </aside>
+
+      <!-- 工作区 -->
+      <section class="panel workspace">
+        <div id="emptyWorkspace" class="empty-workspace">
+          <div class="big-emoji">🧩</div>
+          <h3>图纸会出现在这里</h3>
+          <p>先在左边选一张图片，点「生成图纸」。常用色号、材料清单和导出按钮都会自动准备好。</p>
+        </div>
+
+        <div id="editor" hidden>
+          <div class="editor-head">
+            <div>
+              <input id="patternName" class="name-input" value="我的图纸" maxlength="30" aria-label="图纸名称">
+              <div id="matrixStats" class="matrix-stats"></div>
+            </div>
+            <div class="editor-actions">
+              <button id="regenBtn" class="ghost" type="button" title="用左边的设置重新生成">重新生成</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="tool-group" role="group" aria-label="编辑工具">
+              <button class="tool active" data-tool="brush" type="button" title="画笔（快捷键 B）">✏️ 画笔</button>
+              <button class="tool" data-tool="eraser" type="button" title="橡皮（快捷键 E）">🧽 橡皮</button>
+              <button class="tool" data-tool="fill" type="button" title="填充（快捷键 F）">🪣 填充</button>
+              <button class="tool" data-tool="pick" type="button" title="吸色（快捷键 I）">💧 吸色</button>
+            </div>
+            <div class="tool-group">
+              <button id="undoBtn" class="tool" type="button" title="撤销（Ctrl+Z）">↩︎ 撤销</button>
+              <button id="redoBtn" class="tool" type="button" title="重做（Ctrl+Y）">↪︎ 重做</button>
+            </div>
+            <div class="tool-group">
+              <label class="check inline"><input type="checkbox" id="beadMode"> 拼豆模式</label>
+            </div>
+            <div class="zoom-group" aria-label="缩放">
+              <button id="zoomOut" class="tool" type="button" aria-label="缩小">−</button>
+              <span id="zoomLabel">100%</span>
+              <button id="zoomIn" class="tool" type="button" aria-label="放大">+</button>
+              <button id="zoomFit" class="tool" type="button">适应</button>
+            </div>
+          </div>
+
+          <div class="current-color">
+            <span>当前颜色</span>
+            <button id="currentColorBtn" class="color-chip" type="button" title="点击更换颜色">
+              <i id="currentSwatch"></i><b id="currentCode">A1</b>
+            </button>
+            <span id="beadProgress" class="bead-progress"></span>
+            <span id="modeHint" class="hint"></span>
+            <span id="canvasHint" class="hint"></span>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="patternCanvas" aria-label="拼豆图纸画布"></canvas>
+          </div>
+
+          <div class="workspace-bottom">
+            <div class="material-card">
+              <h3>材料清单</h3>
+              <div id="materialSummary" class="material-summary"></div>
+              <div id="materialList" class="material-list"></div>
+            </div>
+            <div class="export-card">
+              <h3>导出 / 保存</h3>
+              <label class="check"><input type="checkbox" id="exportCodes" checked> 图纸上标注色号</label>
+              <label class="check"><input type="checkbox" id="exportRuler" checked> 每 10 格加粗辅助线</label>
+              <button id="exportBtn" class="primary" type="button">⬇ 导出图纸 PNG</button>
+              <button id="exportCleanBtn" class="ghost" type="button">⬇ 只导出效果图</button>
+              <button id="exportCsvBtn" class="ghost" type="button">🧾 导出材料清单 CSV</button>
+              <button id="saveBtn" class="ghost" type="button">💾 保存到图纸库</button>
+              <p class="hint">导出的图纸带标题、网格、色号和图例，适合打印或发给店家配豆。点格子选色，再点图纸就能上色。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel tips">
+      <h3>新手拼豆小贴士</h3>
+      <ul>
+        <li>第一次先拿 16–32 格练手，一颗一颗拼完，比一上来就冲 104 格更有成就感。</li>
+        <li>屏幕上的色号和实物会有色差，正式备豆前最好对照手头的色卡；不同品牌的色号不通用。</li>
+        <li>MARD 221 是常见色号体系，本工具按它的公开色卡匹配；实物颜色以你买的豆子为准。</li>
+        <li>熨烫时垫上烘焙纸，按豆子包装建议的温度操作，先小范围试烫，再整张熨。</li>
+        <li>拼大图时打开「拼豆模式」点格子打卡；导出时打开「每 10 格加粗辅助线」，数行更不容易串行。</li>
+        <li>图纸库存在浏览器里，换设备或清浏览器数据会消失，重要的图纸记得导出 PNG 备份。</li>
+      </ul>
+    </section>
+  </section>
+
+  <!-- ============ 图纸库 ============ -->
+  <section id="view-library" class="view" hidden>
+    <div class="section-head">
+      <h2>我的图纸</h2>
+      <p>只保存在这台电脑的当前浏览器里；清除浏览器数据或换设备就看不到了，重要图纸请导出 PNG 备份。</p>
+    </div>
+    <div id="libraryGrid" class="library-grid"></div>
+    <div id="libraryEmpty" class="empty-workspace" hidden>
+      <div class="big-emoji">📁</div>
+      <h3>还没有保存的图纸</h3>
+      <p>生成一张后点「保存到图纸库」，就会出现在这里，下次可以接着改。</p>
+      <button id="goCreateBtn" class="primary" type="button" style="margin-top:14px">去生成一张 →</button>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>色卡数据：MARD 221（公开源码版），来自开源仓库 <a href="https://github.com/HansBug/pindou-color-data" target="_blank" rel="noopener noreferrer">HansBug/pindou-color-data</a>。RGB 是屏幕参考值，不等于实物颜色，请以手头色卡为准。</p>
+  <p>豆豆画板 · 本地运行的小工具 · 非任何拼豆品牌官方产品</p>
+</footer>
+
+<dialog id="paletteDialog" class="palette-dialog">
+  <div class="dialog-head">
+    <h3>选个颜色（MARD 221）</h3>
+    <button id="closePalette" class="ghost" type="button">关闭</button>
+  </div>
+  <div id="paletteList"></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ===================== 色卡 ===================== */
+  const PALETTE = [["A1","#FAF5CD"],["A2","#FCFED6"],["A3","#FCFF92"],["A4","#F7EC5C"],["A5","#FFE44B"],["A6","#FDA951"],["A7","#FA8C4F"],["A8","#F9E045"],["A9","#F99C5F"],["A10","#F47E36"],["A11","#FEDB99"],["A12","#FDA276"],["A13","#FEC667"],["A14","#F85842"],["A15","#FBF65E"],["A16","#FEFF97"],["A17","#FDE173"],["A18","#FCBF80"],["A19","#FD7E77"],["A20","#F9D66E"],["A21","#FAE393"],["A22","#EDF878"],["A23","#E1C9BD"],["A24","#F3F6A9"],["A25","#FFD785"],["A26","#FEC832"],["B1","#DFF139"],["B2","#64F343"],["B3","#9FF685"],["B4","#5FDF34"],["B5","#39E158"],["B6","#64E0A4"],["B7","#3FAE7C"],["B8","#1D9E54"],["B9","#2A5037"],["B10","#9AD1BA"],["B11","#627032"],["B12","#1A6E3D"],["B13","#C8E87D"],["B14","#ACE84C"],["B15","#305335"],["B16","#C0ED9C"],["B17","#9EB33E"],["B18","#E6ED4F"],["B19","#26B78E"],["B20","#CAEDCF"],["B21","#176268"],["B22","#0A4241"],["B23","#343B1A"],["B24","#E8FAA6"],["B25","#4E846D"],["B26","#907C35"],["B27","#D0E0AF"],["B28","#9EE5BB"],["B29","#C6DF5F"],["B30","#E3FBB1"],["B31","#B2E694"],["B32","#92AD60"],["C1","#E8FFE7"],["C2","#ABF8FE"],["C3","#9EE0F8"],["C4","#44CDFB"],["C5","#06ABE3"],["C6","#54A7E9"],["C7","#3977CC"],["C8","#0F52BD"],["C9","#3349C3"],["C10","#3DBBE3"],["C11","#2ADED3"],["C12","#1E334E"],["C13","#CDE7FE"],["C14","#D6FDFC"],["C15","#21C5C4"],["C16","#1858A2"],["C17","#02D1F3"],["C18","#213244"],["C19","#188690"],["C20","#1A70A9"],["C21","#BEDDFC"],["C22","#6BB1BB"],["C23","#C8E2F9"],["C24","#7EC5F9"],["C25","#A9E8E0"],["C26","#42ADD1"],["C27","#D0DEEF"],["C28","#BDCEED"],["C29","#364A89"],["D1","#ACB7EF"],["D2","#868DD3"],["D3","#3653AF"],["D4","#162C7E"],["D5","#B34EC6"],["D6","#B37BDC"],["D7","#8758A9"],["D8","#E3D2FE"],["D9","#D6BAF5"],["D10","#301A49"],["D11","#BCBAE2"],["D12","#DC99CE"],["D13","#B5038F"],["D14","#882893"],["D15","#2F1E8E"],["D16","#E2E4F0"],["D17","#C7D3F9"],["D18","#9A64B8"],["D19","#D8C2D9"],["D20","#9C34AD"],["D21","#940595"],["D22","#383995"],["D23","#FADBF8"],["D24","#768AE1"],["D25","#4950C2"],["D26","#D6C6EB"],["E1","#F6D4CB"],["E2","#FCC1DD"],["E3","#F6BDE8"],["E4","#E9639E"],["E5","#F1559F"],["E6","#EC4072"],["E7","#C63674"],["E8","#FDDBE9"],["E9","#E575C7"],["E10","#D33997"],["E11","#F7DAD4"],["E12","#F893BF"],["E13","#B5026A"],["E14","#FAD4BF"],["E15","#F5C9CA"],["E16","#FBF4EC"],["E17","#F7E3EC"],["E18","#FBCBDB"],["E19","#F6BBD1"],["E20","#D7C6CE"],["E21","#C09DA4"],["E22","#B58B9F"],["E23","#937D8A"],["E24","#DEBEE5"],["F1","#FF9280"],["F2","#F73D48"],["F3","#EF4D3E"],["F4","#F92B40"],["F5","#E30328"],["F6","#913635"],["F7","#911932"],["F8","#BB0126"],["F9","#E0677A"],["F10","#874628"],["F11","#6F321D"],["F12","#F8516D"],["F13","#F45C45"],["F14","#FCADB2"],["F15","#D50527"],["F16","#F8C0A9"],["F17","#E89B7D"],["F18","#D07E4A"],["F19","#BE454A"],["F20","#C69495"],["F21","#F2BBC6"],["F22","#F7C3D0"],["F23","#EC806D"],["F24","#E09DAF"],["F25","#E84854"],["G1","#FFE4D3"],["G2","#FCC6AC"],["G3","#F1C4A5"],["G4","#DCB387"],["G5","#E7B34E"],["G6","#F3A014"],["G7","#98503A"],["G8","#4B2B1C"],["G9","#E4B685"],["G10","#DA8C42"],["G11","#DAC898"],["G12","#FEC993"],["G13","#B2714B"],["G14","#8B684C"],["G15","#FCF9E0"],["G16","#F2D8C1"],["G17","#79544E"],["G18","#FFE4D6"],["G19","#DD7D41"],["G20","#A5452F"],["G21","#B38561"],["H1","#FBFBFB"],["H2","#FFFFFF"],["H3","#B4B4B4"],["H4","#878787"],["H5","#464648"],["H6","#2C2C2C"],["H7","#010101"],["H8","#E7D6DC"],["H9","#EFEDEE"],["H10","#ECEAEB"],["H11","#CDCDCD"],["H12","#FDF6EE"],["H13","#F4EFD1"],["H14","#CED7D4"],["H15","#98A6A6"],["H16","#1B1213"],["H17","#F0EEEF"],["H18","#FCFFF8"],["H19","#F2EEE5"],["H20","#96A09F"],["H21","#FFFBE1"],["H22","#CACADA"],["H23","#9B9C94"],["M1","#BBC6B6"],["M2","#909994"],["M3","#697E80"],["M4","#E0D4BC"],["M5","#D0CBAE"],["M6","#B0AA86"],["M7","#B0A796"],["M8","#AE8082"],["M9","#A88764"],["M10","#C6B2BB"],["M11","#9D7693"],["M12","#644B51"],["M13","#C79266"],["M14","#C37463"],["M15","#747D7A"]];
+
+  function hexToRgb(hex) {
+    const v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+  function srgbToLinear(v) {
+    v /= 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }
+  function rgbToLab(r, g, b) {
+    const rl = srgbToLinear(r), gl = srgbToLinear(g), bl = srgbToLinear(b);
+    const x = (rl * 0.4124564 + gl * 0.3575761 + bl * 0.1804375) / 0.95047;
+    const y = rl * 0.2126729 + gl * 0.7151522 + bl * 0.072175;
+    const z = (rl * 0.0193339 + gl * 0.119192 + bl * 0.9503041) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const fx = f(x), fy = f(y), fz = f(z);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+
+  const PAL_RGB = PALETTE.map(([, hex]) => hexToRgb(hex));
+  const PAL_LAB = PAL_RGB.map(([r, g, b]) => rgbToLab(r, g, b));
+  const PAL_HEX = new Map(PALETTE);
+  const PAL_GROUPS = {};
+  for (const [code, hex] of PALETTE) {
+    const group = code[0];
+    (PAL_GROUPS[group] ||= []).push([code, hex]);
+  }
+
+  function nearestPaletteIndex(l, a, b) {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < PAL_LAB.length; i++) {
+      const p = PAL_LAB[i];
+      const dl = l - p[0], da = a - p[1], db = b - p[2];
+      const d = dl * dl + da * da + db * db;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+  function isLight(hex) {
+    const [r, g, b] = hexToRgb(hex);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+  }
+
+  /* ===================== 常量与状态 ===================== */
+  const LIB_KEY = 'doudou-patterns-v1';
+  const PRESETS = [16, 26, 32, 50, 52, 64, 78, 100, 104];
+  const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3, 4];
+
+  const $ = (id) => document.getElementById(id);
+
+  const fileInput = $('fileInput');
+  const dropzone = $('dropzone');
+  const dropEmpty = $('dropEmpty');
+  const dropPreview = $('dropPreview');
+  const previewImg = $('previewImg');
+  const imageInfo = $('imageInfo');
+  const changeImg = $('changeImg');
+  const presetsEl = $('presets');
+  const colsInput = $('colsInput');
+  const rowsInput = $('rowsInput');
+  const maxColorsInput = $('maxColors');
+  const removeBgInput = $('removeBg');
+  const generateBtn = $('generateBtn');
+  const genStatus = $('genStatus');
+  const emptyWorkspace = $('emptyWorkspace');
+  const editor = $('editor');
+  const patternName = $('patternName');
+  const matrixStats = $('matrixStats');
+  const regenBtn = $('regenBtn');
+  const toolButtons = Array.from(document.querySelectorAll('.tool[data-tool]'));
+  const undoBtn = $('undoBtn');
+  const redoBtn = $('redoBtn');
+  const beadModeInput = $('beadMode');
+  const zoomOut = $('zoomOut');
+  const zoomIn = $('zoomIn');
+  const zoomLabel = $('zoomLabel');
+  const zoomFit = $('zoomFit');
+  const currentColorBtn = $('currentColorBtn');
+  const currentSwatch = $('currentSwatch');
+  const currentCode = $('currentCode');
+  const beadProgress = $('beadProgress');
+  const modeHint = $('modeHint');
+  const canvasHint = $('canvasHint');
+  const canvasWrap = $('canvasWrap');
+  const patternCanvas = $('patternCanvas');
+  const materialSummary = $('materialSummary');
+  const materialList = $('materialList');
+  const exportCodesInput = $('exportCodes');
+  const exportRulerInput = $('exportRuler');
+  const exportBtn = $('exportBtn');
+  const exportCleanBtn = $('exportCleanBtn');
+  const exportCsvBtn = $('exportCsvBtn');
+  const saveBtn = $('saveBtn');
+  const viewCreate = $('view-create');
+  const viewLibrary = $('view-library');
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const libraryGrid = $('libraryGrid');
+  const libraryEmpty = $('libraryEmpty');
+  const libCount = $('libCount');
+  const goCreateBtn = $('goCreateBtn');
+  const paletteDialog = $('paletteDialog');
+  const paletteList = $('paletteList');
+  const closePalette = $('closePalette');
+  const toastEl = $('toast');
+
+  const state = {
+    image: null,
+    imageUrl: null,
+    pattern: null,
+    selectedCode: 'A1',
+    tool: 'brush',
+    zoom: 1,
+    undoStack: [],
+    redoStack: [],
+    done: new Set(),
+    beadMode: false,
+    libraryId: null,
+    dirty: false,
+    painting: false,
+    pendingSnapshot: null,
+    lastCell: -1,
+  };
+
+  let toastTimer = 0;
+  let resizeTimer = 0;
+  let rafId = 0;
+
+  /* ===================== 小工具 ===================== */
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+  }
+  function sanitizeName(name) {
+    return (name || '我的图纸').trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || '我的图纸';
+  }
+
+  /* ===================== 图片 → 图纸 ===================== */
+  function sampleImage(img, cols, rows) {
+    const tmp = document.createElement('canvas');
+    tmp.width = cols;
+    tmp.height = rows;
+    const tctx = tmp.getContext('2d', { willReadFrequently: true });
+    tctx.imageSmoothingEnabled = true;
+    tctx.imageSmoothingQuality = 'high';
+
+    const imgW = img.naturalWidth || img.width;
+    const imgH = img.naturalHeight || img.height;
+    const targetAspect = cols / rows;
+    let sx = 0, sy = 0, sw = imgW, sh = imgH;
+    if (imgW / imgH > targetAspect) {
+      sw = imgH * targetAspect;
+      sx = (imgW - sw) / 2;
+    } else {
+      sh = imgW / targetAspect;
+      sy = (imgH - sh) / 2;
+    }
+
+    const k = 4;
+    let mw = cols * k, mh = rows * k;
+    const cap = 2400;
+    const ms = Math.min(1, cap / Math.max(mw, mh));
+    mw = Math.max(cols, Math.round(mw * ms));
+    mh = Math.max(rows, Math.round(mh * ms));
+    const mid = document.createElement('canvas');
+    mid.width = mw;
+    mid.height = mh;
+    const mctx = mid.getContext('2d');
+    mctx.imageSmoothingEnabled = true;
+    mctx.imageSmoothingQuality = 'high';
+    mctx.drawImage(img, sx, sy, sw, sh, 0, 0, mw, mh);
+    tctx.drawImage(mid, 0, 0, mw, mh, 0, 0, cols, rows);
+    return tctx.getImageData(0, 0, cols, rows).data;
+  }
+
+  function buildPattern(img, cols, rows, maxColors, removeBg) {
+    const data = sampleImage(img, cols, rows);
+    const n = cols * rows;
+    const labs = new Float32Array(n * 3);
+    const opaque = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], a = data[i * 4 + 3];
+      const lab = rgbToLab(r, g, b);
+      labs[i * 3] = lab[0];
+      labs[i * 3 + 1] = lab[1];
+      labs[i * 3 + 2] = lab[2];
+      opaque[i] = a >= 128 ? 1 : 0;
+    }
+
+    const isBg = new Uint8Array(n);
+    if (removeBg) {
+      const tol = 14 * 14;
+      const corners = [0, cols - 1, (rows - 1) * cols, n - 1];
+      const seen = new Uint8Array(n);
+      for (const corner of corners) {
+        if (!opaque[corner]) continue;
+        const cl = labs[corner * 3], ca = labs[corner * 3 + 1], cb = labs[corner * 3 + 2];
+        const queue = new Int32Array(n);
+        let head = 0, tail = 0;
+        const close = (idx) => {
+          const dl = labs[idx * 3] - cl, da = labs[idx * 3 + 1] - ca, db = labs[idx * 3 + 2] - cb;
+          return dl * dl + da * da + db * db < tol;
+        };
+        const tryPush = (idx) => {
+          if (!seen[idx] && opaque[idx] && close(idx)) {
+            seen[idx] = 1;
+            queue[tail++] = idx;
+          }
+        };
+        for (let x = 0; x < cols; x++) {
+          tryPush(x);
+          tryPush((rows - 1) * cols + x);
+        }
+        for (let y = 0; y < rows; y++) {
+          tryPush(y * cols);
+          tryPush(y * cols + cols - 1);
+        }
+        while (head < tail) {
+          const idx = queue[head++];
+          isBg[idx] = 1;
+          const x = idx % cols, y = (idx / cols) | 0;
+          if (x > 0) tryPush(idx - 1);
+          if (x < cols - 1) tryPush(idx + 1);
+          if (y > 0) tryPush(idx - cols);
+          if (y < rows - 1) tryPush(idx + cols);
+        }
+      }
+    }
+
+    const cellPal = new Int16Array(n).fill(-1);
+    const counts = new Int32Array(PALETTE.length);
+    for (let i = 0; i < n; i++) {
+      if (!opaque[i] || isBg[i]) continue;
+      const idx = nearestPaletteIndex(labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]);
+      cellPal[i] = idx;
+      counts[idx]++;
+    }
+
+    let used = 0;
+    for (let i = 0; i < counts.length; i++) if (counts[i] > 0) used++;
+
+    if (maxColors > 0) {
+      while (used > maxColors) {
+        let low = -1, lowCount = Infinity;
+        for (let i = 0; i < counts.length; i++) {
+          if (counts[i] > 0 && counts[i] < lowCount) {
+            lowCount = counts[i];
+            low = i;
+          }
+        }
+        if (low < 0) break;
+
+        let target = -1, best = Infinity;
+        const lp = PAL_LAB[low];
+        for (let i = 0; i < counts.length; i++) {
+          if (i === low || counts[i] <= 0) continue;
+          const p = PAL_LAB[i];
+          const dl = lp[0] - p[0], da = lp[1] - p[1], db = lp[2] - p[2];
+          const d = dl * dl + da * da + db * db;
+          if (d < best) {
+            best = d;
+            target = i;
+          }
+        }
+        if (target < 0) break;
+
+        for (let i = 0; i < n; i++) {
+          if (cellPal[i] === low) cellPal[i] = target;
+        }
+        counts[target] += counts[low];
+        counts[low] = 0;
+        used--;
+      }
+    }
+
+    const usedIndices = [];
+    for (let i = 0; i < counts.length; i++) if (counts[i] > 0) usedIndices.push(i);
+    usedIndices.sort((a, b) => counts[b] - counts[a]);
+
+    const colors = usedIndices.map((i) => PALETTE[i][0]);
+    const remap = new Map(usedIndices.map((palIdx, newIdx) => [palIdx, newIdx]));
+    const cells = new Int16Array(n);
+    for (let i = 0; i < n; i++) {
+      const palIdx = cellPal[i];
+      cells[i] = palIdx < 0 ? -1 : remap.get(palIdx);
+    }
+    return { cols, rows, colors, cells };
+  }
+
+  /* ===================== 设置与生成 ===================== */
+  function getSettings() {
+    let cols = parseInt(colsInput.value, 10);
+    let rows = parseInt(rowsInput.value, 10);
+    if (!Number.isFinite(cols)) cols = 50;
+    if (!Number.isFinite(rows)) rows = 50;
+    cols = Math.max(8, Math.min(200, Math.round(cols)));
+    rows = Math.max(8, Math.min(200, Math.round(rows)));
+    colsInput.value = cols;
+    rowsInput.value = rows;
+    syncPresets();
+    return {
+      cols,
+      rows,
+      maxColors: parseInt(maxColorsInput.value, 10) || 0,
+      removeBg: removeBgInput.checked,
+    };
+  }
+
+  function buildPresets() {
+    presetsEl.innerHTML = '';
+    for (const n of PRESETS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'preset';
+      b.dataset.size = String(n);
+      b.textContent = String(n);
+      b.addEventListener('click', () => {
+        colsInput.value = n;
+        rowsInput.value = n;
+        syncPresets();
+      });
+      presetsEl.appendChild(b);
+    }
+    syncPresets();
+  }
+  function syncPresets() {
+    const c = parseInt(colsInput.value, 10);
+    const r = parseInt(rowsInput.value, 10);
+    presetsEl.querySelectorAll('.preset').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.size) === c && c === r);
+    });
+  }
+
+  async function generate() {
+    if (!state.image) {
+      toast('先在左边选一张图片');
+      return;
+    }
+    if (state.pattern && state.dirty) {
+      if (!confirm('当前图纸有还没保存的修改，重新生成会把这些修改丢掉。\n要继续吗？')) return;
+    }
+    const settings = getSettings();
+    generateBtn.disabled = true;
+    genStatus.hidden = false;
+    genStatus.textContent = `正在生成 ${settings.cols} × ${settings.rows} 的图纸…`;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    try {
+      const p = buildPattern(state.image, settings.cols, settings.rows, settings.maxColors, settings.removeBg);
+      state.pattern = p;
+      state.done = new Set();
+      state.undoStack = [];
+      state.redoStack = [];
+      state.libraryId = null;
+      state.zoom = 1;
+      state.tool = 'brush';
+      state.beadMode = false;
+      state.pendingSnapshot = null;
+      state.painting = false;
+      state.lastCell = -1;
+      state.dirty = true;
+      state.selectedCode = p.colors[0] || (PAL_HEX.has(state.selectedCode) ? state.selectedCode : 'A1');
+      if (!patternName.value.trim()) patternName.value = '我的图纸';
+      showEditor();
+      refreshMeta();
+      renderCanvas();
+      if (window.innerWidth <= 980) {
+        setTimeout(() => editor.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      }
+    } catch (err) {
+      console.error(err);
+      toast('生成失败了，换一张图片或把格数调小一点再试试');
+    } finally {
+      genStatus.hidden = true;
+      generateBtn.disabled = !state.image;
+    }
+  }
+
+  function showEditor() {
+    emptyWorkspace.hidden = true;
+    editor.hidden = false;
+    requestAnimationFrame(() => renderCanvas());
+  }
+
+  /* ===================== 计数与界面刷新 ===================== */
+  function countBeads() {
+    const p = state.pattern;
+    const counts = new Array(p.colors.length).fill(0);
+    const doneCounts = new Array(p.colors.length).fill(0);
+    let total = 0, doneTotal = 0;
+    for (let i = 0; i < p.cells.length; i++) {
+      const c = p.cells[i];
+      if (c < 0) continue;
+      counts[c]++;
+      total++;
+      if (state.done.has(i)) {
+        doneCounts[c]++;
+        doneTotal++;
+      }
+    }
+    return { counts, doneCounts, total, doneTotal };
+  }
+
+  function refreshMeta() {
+    if (!state.pattern) return;
+    const p = state.pattern;
+    const { counts, doneCounts, total, doneTotal } = countBeads();
+    let used = 0;
+    for (const c of counts) if (c > 0) used++;
+    matrixStats.textContent = `${p.cols} × ${p.rows} 格 · ${used} 色 · 共 ${total} 颗`;
+    materialSummary.textContent = `共 ${used} 色 · 合计 ${total} 颗豆子`;
+    beadProgress.textContent = state.beadMode
+      ? `已拼 ${doneTotal} / ${total}（${total ? Math.round((doneTotal / total) * 100) : 0}%）`
+      : '';
+
+    const order = p.colors
+      .map((code, i) => ({ code, i, count: counts[i], done: doneCounts[i] }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count);
+
+    materialList.innerHTML = '';
+    if (!order.length) {
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = '这张图纸还是空的，选个颜色在右边画布上开始画吧。';
+      materialList.appendChild(p);
+    } else {
+      for (const item of order) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'material-item' + (item.code === state.selectedCode ? ' active' : '');
+        btn.dataset.code = item.code;
+        btn.title = `点一下用 ${item.code} 当画笔`;
+
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        sw.style.background = PAL_HEX.get(item.code) || '#cccccc';
+
+        const codeEl = document.createElement('span');
+        codeEl.className = 'm-code';
+        codeEl.textContent = item.code;
+
+        const countEl = document.createElement('span');
+        countEl.className = 'm-count';
+        countEl.textContent = state.beadMode
+          ? `已拼 ${item.done} / ${item.count}`
+          : `${item.count} 颗`;
+
+        btn.append(sw, codeEl, countEl);
+        materialList.appendChild(btn);
+      }
+    }
+    updateCurrentColor();
+    updateUndoButtons();
+    updateToolUI();
+    updateZoomLabel();
+  }
+
+  function updateCurrentColor() {
+    currentSwatch.style.background = PAL_HEX.get(state.selectedCode) || '#cccccc';
+    currentCode.textContent = state.selectedCode;
+    if (state.beadMode) {
+      modeHint.textContent = '点格子标记已拼，再点一下取消';
+    } else if (state.tool === 'eraser') {
+      modeHint.textContent = '橡皮：点格子清空';
+    } else if (state.tool === 'fill') {
+      modeHint.textContent = '填充：点一块同色区域';
+    } else if (state.tool === 'pick') {
+      modeHint.textContent = '吸色：点一个格子取它的颜色';
+    } else {
+      modeHint.textContent = '点击或拖动格子上色';
+    }
+  }
+
+  function updateToolUI() {
+    toolButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tool === state.tool);
+    });
+    beadModeInput.checked = state.beadMode;
+  }
+  function updateUndoButtons() {
+    undoBtn.disabled = !state.pattern || state.undoStack.length === 0;
+    redoBtn.disabled = !state.pattern || state.redoStack.length === 0;
+  }
+  function updateZoomLabel() {
+    zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+  function setZoom(z) {
+    state.zoom = z;
+    updateZoomLabel();
+    if (state.pattern && !viewCreate.hidden) renderCanvas();
+  }
+
+  /* ===================== 绘制 ===================== */
+  function renderCanvas() {
+    const p = state.pattern;
+    if (!p) return;
+    const wrap = canvasWrap;
+    const fitW = Math.max(200, (wrap.clientWidth || 620) - 28);
+    const cssW = fitW * state.zoom;
+    const cssH = cssW * p.rows / p.cols;
+
+    const canvas = patternCanvas;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let pxW = Math.round(cssW * dpr);
+    let pxH = Math.round(cssH * dpr);
+    const maxPx = 2800;
+    const cap = Math.min(1, maxPx / Math.max(pxW, pxH));
+    pxW = Math.max(1, Math.round(pxW * cap));
+    pxH = Math.max(1, Math.round(pxH * cap));
+    if (canvas.width !== pxW) canvas.width = pxW;
+    if (canvas.height !== pxH) canvas.height = pxH;
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, pxW, pxH);
+    ctx.fillStyle = '#fffdf9';
+    ctx.fillRect(0, 0, pxW, pxH);
+
+    const cellW = pxW / p.cols;
+    const cellH = pxH / p.rows;
+    const minCell = Math.min(cellW, cellH);
+    const cssCell = cssW / p.cols;
+    const k = pxW / cssW;
+
+    for (let y = 0; y < p.rows; y++) {
+      for (let x = 0; x < p.cols; x++) {
+        const c = p.cells[y * p.cols + x];
+        if (c < 0) continue;
+        ctx.fillStyle = PAL_HEX.get(p.colors[c]) || '#cccccc';
+        ctx.fillRect(x * cellW, y * cellH, cellW + 0.5, cellH + 0.5);
+      }
+    }
+
+    ctx.lineWidth = Math.max(1, k * 0.8);
+    ctx.strokeStyle = 'rgba(70,58,44,0.16)';
+    ctx.beginPath();
+    for (let x = 0; x <= p.cols; x++) {
+      const xx = Math.round(x * cellW) + 0.5;
+      ctx.moveTo(xx, 0);
+      ctx.lineTo(xx, pxH);
+    }
+    for (let y = 0; y <= p.rows; y++) {
+      const yy = Math.round(y * cellH) + 0.5;
+      ctx.moveTo(0, yy);
+      ctx.lineTo(pxW, yy);
+    }
+    ctx.stroke();
+
+    if (p.cols > 10 || p.rows > 10) {
+      ctx.lineWidth = Math.max(1.4, k * 1.5);
+      ctx.strokeStyle = 'rgba(70,58,44,0.5)';
+      ctx.beginPath();
+      for (let x = 10; x < p.cols; x += 10) {
+        const xx = Math.round(x * cellW) + 0.5;
+        ctx.moveTo(xx, 0);
+        ctx.lineTo(xx, pxH);
+      }
+      for (let y = 10; y < p.rows; y += 10) {
+        const yy = Math.round(y * cellH) + 0.5;
+        ctx.moveTo(0, yy);
+        ctx.lineTo(pxW, yy);
+      }
+      ctx.stroke();
+    }
+
+    if (cssCell >= 18) {
+      ctx.font = `700 ${Math.max(7, Math.floor(minCell * 0.38))}px "Microsoft YaHei","PingFang SC",system-ui,sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let y = 0; y < p.rows; y++) {
+        for (let x = 0; x < p.cols; x++) {
+          const c = p.cells[y * p.cols + x];
+          if (c < 0) continue;
+          const code = p.colors[c];
+          const hex = PAL_HEX.get(code) || '#ffffff';
+          ctx.fillStyle = isLight(hex) ? 'rgba(30,25,20,.84)' : 'rgba(255,255,255,.92)';
+          ctx.fillText(code, x * cellW + cellW / 2, y * cellH + cellH / 2 + cellH * 0.04);
+        }
+      }
+    }
+    canvasHint.textContent = cssCell < 18 ? '放大到足够大时显示色号' : '';
+
+    if (state.beadMode && state.done.size) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.max(8, Math.floor(minCell * 0.62))}px system-ui,sans-serif`;
+      for (const idx of state.done) {
+        if (idx < 0 || idx >= p.cells.length) continue;
+        if (p.cells[idx] < 0) continue;
+        const x = idx % p.cols, y = (idx / p.cols) | 0;
+        ctx.fillStyle = 'rgba(255,255,255,.7)';
+        ctx.fillRect(x * cellW, y * cellH, cellW + 0.5, cellH + 0.5);
+        ctx.fillStyle = '#2f8f65';
+        ctx.fillText('✓', x * cellW + cellW / 2, y * cellH + cellH / 2);
+      }
+    }
+    canvas.setAttribute('aria-label', `拼豆图纸 ${p.cols}×${p.rows}，${p.colors.length} 种颜色`);
+  }
+
+  function scheduleCanvasRender() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      renderCanvas();
+    });
+  }
+
+  /* ===================== 编辑 ===================== */
+  function snapshot() {
+    return {
+      cells: state.pattern.cells.slice(),
+      colors: state.pattern.colors.slice(),
+    };
+  }
+  function commitPending() {
+    if (!state.pendingSnapshot) return;
+    state.undoStack.push(state.pendingSnapshot);
+    if (state.undoStack.length > 60) state.undoStack.shift();
+    state.redoStack.length = 0;
+    state.pendingSnapshot = null;
+  }
+  function cellFromEvent(e) {
+    const p = state.pattern;
+    if (!p) return -1;
+    const rect = patternCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return -1;
+    const fx = (e.clientX - rect.left) / rect.width;
+    const fy = (e.clientY - rect.top) / rect.height;
+    if (fx < 0 || fx >= 1 || fy < 0 || fy >= 1) return -1;
+    const x = Math.min(p.cols - 1, Math.floor(fx * p.cols));
+    const y = Math.min(p.rows - 1, Math.floor(fy * p.rows));
+    return y * p.cols + x;
+  }
+
+  function paintCell(idx) {
+    const p = state.pattern;
+    if (!p) return false;
+    const erase = state.tool === 'eraser';
+    let newVal;
+    if (erase) {
+      if (p.cells[idx] === -1) return false;
+      newVal = -1;
+    } else {
+      const existing = p.colors.indexOf(state.selectedCode);
+      if (existing >= 0) {
+        if (p.cells[idx] === existing) return false;
+        newVal = existing;
+      } else {
+        newVal = p.colors.length;
+      }
+    }
+    commitPending();
+    if (!erase && newVal === p.colors.length) p.colors.push(state.selectedCode);
+    p.cells[idx] = newVal;
+    state.dirty = true;
+    return true;
+  }
+
+  function strokeTo(idx) {
+    const p = state.pattern;
+    let changed = false;
+    if (state.lastCell < 0) {
+      changed = paintCell(idx);
+    } else {
+      const x0 = state.lastCell % p.cols, y0 = (state.lastCell / p.cols) | 0;
+      const x1 = idx % p.cols, y1 = (idx / p.cols) | 0;
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const x = Math.round(x0 + (x1 - x0) * t);
+        const y = Math.round(y0 + (y1 - y0) * t);
+        changed = paintCell(y * p.cols + x) || changed;
+      }
+    }
+    state.lastCell = idx;
+    return changed;
+  }
+
+  function handlePointerDown(e) {
+    if (!state.pattern) return;
+    const idx = cellFromEvent(e);
+    if (idx < 0) return;
+
+    if (state.beadMode) {
+      toggleDone(idx);
+      e.preventDefault();
+      return;
+    }
+    if (state.tool === 'pick') {
+      const c = state.pattern.cells[idx];
+      if (c >= 0) {
+        selectColor(state.pattern.colors[c]);
+        state.tool = 'brush';
+        refreshMeta();
+      }
+      return;
+    }
+    if (state.tool === 'fill') {
+      fillAt(idx);
+      e.preventDefault();
+      return;
+    }
+
+    state.painting = true;
+    state.pendingSnapshot = snapshot();
+    state.lastCell = -1;
+    try { patternCanvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    if (strokeTo(idx)) scheduleCanvasRender();
+    e.preventDefault();
+  }
+
+  function handlePointerMove(e) {
+    if (!state.painting || !state.pattern) return;
+    const idx = cellFromEvent(e);
+    if (idx < 0 || idx === state.lastCell) return;
+    if (strokeTo(idx)) scheduleCanvasRender();
+  }
+
+  function handlePointerUp() {
+    if (!state.painting) return;
+    state.painting = false;
+    state.pendingSnapshot = null;
+    state.lastCell = -1;
+    refreshMeta();
+  }
+
+  function fillAt(idx) {
+    const p = state.pattern;
+    const target = p.cells[idx];
+    const existing = p.colors.indexOf(state.selectedCode);
+    const newVal = existing >= 0 ? existing : p.colors.length;
+    if (target === newVal) return;
+    const snap = snapshot();
+    if (existing < 0) p.colors.push(state.selectedCode);
+
+    const n = p.cols * p.rows;
+    const visited = new Uint8Array(n);
+    const queue = new Int32Array(n);
+    let head = 0, tail = 0;
+    queue[tail++] = idx;
+    visited[idx] = 1;
+    while (head < tail) {
+      const cur = queue[head++];
+      p.cells[cur] = newVal;
+      const x = cur % p.cols, y = (cur / p.cols) | 0;
+      if (x > 0) {
+        const nb = cur - 1;
+        if (!visited[nb] && p.cells[nb] === target) { visited[nb] = 1; queue[tail++] = nb; }
+      }
+      if (x < p.cols - 1) {
+        const nb = cur + 1;
+        if (!visited[nb] && p.cells[nb] === target) { visited[nb] = 1; queue[tail++] = nb; }
+      }
+      if (y > 0) {
+        const nb = cur - p.cols;
+        if (!visited[nb] && p.cells[nb] === target) { visited[nb] = 1; queue[tail++] = nb; }
+      }
+      if (y < p.rows - 1) {
+        const nb = cur + p.cols;
+        if (!visited[nb] && p.cells[nb] === target) { visited[nb] = 1; queue[tail++] = nb; }
+      }
+    }
+
+    state.undoStack.push(snap);
+    if (state.undoStack.length > 60) state.undoStack.shift();
+    state.redoStack.length = 0;
+    state.dirty = true;
+    renderCanvas();
+    refreshMeta();
+  }
+
+  function toggleDone(idx) {
+    const p = state.pattern;
+    if (p.cells[idx] < 0) return;
+    if (state.done.has(idx)) state.done.delete(idx);
+    else state.done.add(idx);
+    state.dirty = true;
+    renderCanvas();
+    refreshMeta();
+  }
+
+  function undo() {
+    if (!state.pattern || !state.undoStack.length) return;
+    state.redoStack.push(snapshot());
+    const s = state.undoStack.pop();
+    state.pattern.cells = s.cells;
+    state.pattern.colors = s.colors;
+    state.dirty = true;
+    renderCanvas();
+    refreshMeta();
+  }
+  function redo() {
+    if (!state.pattern || !state.redoStack.length) return;
+    state.undoStack.push(snapshot());
+    const s = state.redoStack.pop();
+    state.pattern.cells = s.cells;
+    state.pattern.colors = s.colors;
+    state.dirty = true;
+    renderCanvas();
+    refreshMeta();
+  }
+
+  function selectColor(code) {
+    if (!PAL_HEX.has(code)) return;
+    state.selectedCode = code;
+    updateCurrentColor();
+    if (state.pattern) refreshMeta();
+    else updateToolUI();
+  }
+
+  function openPalette() {
+    paletteList.querySelectorAll('.swatch-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.code === state.selectedCode);
+    });
+    if (typeof paletteDialog.showModal === 'function') paletteDialog.showModal();
+    else paletteDialog.setAttribute('open', '');
+  }
+
+  function buildPalette() {
+    paletteList.innerHTML = '';
+    for (const [group, items] of Object.entries(PAL_GROUPS)) {
+      const section = document.createElement('section');
+      section.className = 'pal-group';
+      const h = document.createElement('h4');
+      h.textContent = `${group} 系 · ${items.length} 色`;
+      const grid = document.createElement('div');
+      grid.className = 'pal-grid';
+      for (const [code] of items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'swatch-btn';
+        b.dataset.code = code;
+        const i = document.createElement('i');
+        i.style.background = PAL_HEX.get(code);
+        const s = document.createElement('span');
+        s.textContent = code;
+        b.append(i, s);
+        grid.appendChild(b);
+      }
+      section.append(h, grid);
+      paletteList.appendChild(section);
+    }
+  }
+
+  /* ===================== 图片选择 ===================== */
+  function loadImageFile(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) {
+      toast('请选择图片文件（JPG / PNG / WebP）');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+      state.image = img;
+      state.imageUrl = url;
+      previewImg.src = url;
+      imageInfo.textContent = `${img.naturalWidth} × ${img.naturalHeight} 像素 · 可以开始生成了`;
+      dropEmpty.hidden = true;
+      dropPreview.hidden = false;
+      generateBtn.disabled = false;
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast('这张图片打不开，换一张试试');
+    };
+    img.src = url;
+  }
+
+  /* ===================== 图纸库 ===================== */
+  function loadLibrary() {
+    try {
+      const raw = localStorage.getItem(LIB_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function updateLibCount() {
+    const n = loadLibrary().length;
+    libCount.textContent = String(n);
+    libCount.hidden = n === 0;
+  }
+  function compactPattern(p) {
+    const counts = new Array(p.colors.length).fill(0);
+    for (const c of p.cells) if (c >= 0) counts[c]++;
+    const used = [];
+    for (let i = 0; i < counts.length; i++) if (counts[i] > 0) used.push(i);
+    used.sort((a, b) => counts[b] - counts[a]);
+    const map = new Map(used.map((oldIdx, newIdx) => [oldIdx, newIdx]));
+    const colors = used.map((i) => p.colors[i]);
+    const cells = new Int16Array(p.cells.length);
+    for (let i = 0; i < p.cells.length; i++) {
+      const c = p.cells[i];
+      cells[i] = c < 0 ? -1 : map.get(c);
+    }
+    return { colors, cells };
+  }
+
+  function saveToLibrary() {
+    if (!state.pattern) return;
+    let name = patternName.value.trim();
+    if (!name) {
+      name = '未命名图纸';
+      patternName.value = name;
+    }
+    const items = loadLibrary();
+    const now = Date.now();
+    const compact = compactPattern(state.pattern);
+    const existingIndex = state.libraryId ? items.findIndex((it) => it.id === state.libraryId) : -1;
+    const createdAt = existingIndex >= 0 ? (items[existingIndex].createdAt || now) : now;
+    if (!state.libraryId) {
+      state.libraryId = 'p' + now.toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+    const entry = {
+      id: state.libraryId,
+      name,
+      cols: state.pattern.cols,
+      rows: state.pattern.rows,
+      colors: compact.colors,
+      cells: Array.from(compact.cells),
+      done: Array.from(state.done).filter((i) => state.pattern.cells[i] >= 0),
+      createdAt,
+      updatedAt: now,
+    };
+    if (existingIndex >= 0) items.splice(existingIndex, 1);
+    items.unshift(entry);
+    if (items.length > 30) items.length = 30;
+    try {
+      localStorage.setItem(LIB_KEY, JSON.stringify(items));
+    } catch (err) {
+      toast('保存失败：浏览器存储空间可能不够了，先导出 PNG 吧');
+      return;
+    }
+    state.dirty = false;
+    updateLibCount();
+    renderLibrary();
+    toast('已保存到「我的图纸」');
+  }
+
+  function renderThumb(canvas, item) {
+    const maxW = 320, maxH = 300;
+    const scale = Math.min(maxW / item.cols, maxH / item.rows);
+    const W = Math.max(1, Math.round(item.cols * scale));
+    const H = Math.max(1, Math.round(item.rows * scale));
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    const cw = W / item.cols;
+    const ch = H / item.rows;
+    for (let y = 0; y < item.rows; y++) {
+      for (let x = 0; x < item.cols; x++) {
+        const c = item.cells[y * item.cols + x];
+        if (c < 0) continue;
+        ctx.fillStyle = PAL_HEX.get(item.colors[c]) || '#cccccc';
+        ctx.fillRect(x * cw, y * ch, cw + 0.4, ch + 0.4);
+      }
+    }
+  }
+
+  function renderLibrary() {
+    const items = loadLibrary();
+    updateLibCount();
+    libraryGrid.innerHTML = '';
+    if (!items.length) {
+      libraryGrid.hidden = true;
+      libraryEmpty.hidden = false;
+      return;
+    }
+    libraryGrid.hidden = false;
+    libraryEmpty.hidden = true;
+
+    const dateFmt = new Intl.DateTimeFormat('zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+
+    for (const item of items) {
+      const card = document.createElement('article');
+      card.className = 'lib-card';
+      card.dataset.id = item.id;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'lib-thumb';
+      const canvas = document.createElement('canvas');
+      try { renderThumb(canvas, item); } catch (_) { /* ignore broken entry */ }
+      thumb.appendChild(canvas);
+
+      const body = document.createElement('div');
+      body.className = 'lib-body';
+
+      const title = document.createElement('h3');
+      title.textContent = item.name || '未命名图纸';
+
+      let total = 0;
+      const colorSet = new Set();
+      for (const c of item.cells) {
+        if (c >= 0) {
+          total++;
+          colorSet.add(c);
+        }
+      }
+      let doneCount = 0;
+      if (Array.isArray(item.done)) {
+        for (const idx of item.done) {
+          if (item.cells[idx] >= 0) doneCount++;
+        }
+      }
+
+      const meta = document.createElement('p');
+      meta.textContent = `${item.cols} × ${item.rows} 格 · ${total} 颗 · ${colorSet.size} 色`;
+
+      const date = document.createElement('p');
+      date.textContent = `保存于 ${dateFmt.format(new Date(item.updatedAt || item.createdAt || Date.now()))}`;
+
+      body.append(title, meta, date);
+      if (doneCount > 0) {
+        const prog = document.createElement('p');
+        prog.className = 'lib-progress';
+        prog.textContent = `已拼 ${doneCount} / ${total}`;
+        body.appendChild(prog);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'lib-actions';
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'ghost';
+      openBtn.dataset.action = 'open';
+      openBtn.textContent = '打开';
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ghost danger';
+      delBtn.dataset.action = 'delete';
+      delBtn.textContent = '删除';
+      actions.append(openBtn, delBtn);
+      body.appendChild(actions);
+
+      card.append(thumb, body);
+      libraryGrid.appendChild(card);
+    }
+  }
+
+  function openItem(id) {
+    const item = loadLibrary().find((it) => it.id === id);
+    if (!item) {
+      toast('这张图纸找不到了');
+      renderLibrary();
+      return;
+    }
+    try {
+      if (!Array.isArray(item.colors) || !Array.isArray(item.cells)) throw new Error('bad');
+      if (item.cells.length !== item.cols * item.rows) throw new Error('bad size');
+      const p = {
+        cols: item.cols,
+        rows: item.rows,
+        colors: item.colors.slice(),
+        cells: Int16Array.from(item.cells),
+      };
+      state.pattern = p;
+      state.done = new Set((item.done || []).filter((i) => p.cells[i] >= 0));
+      state.libraryId = item.id;
+      state.zoom = 1;
+      state.tool = 'brush';
+      state.beadMode = false;
+      state.undoStack = [];
+      state.redoStack = [];
+      state.pendingSnapshot = null;
+      state.painting = false;
+      state.lastCell = -1;
+      state.dirty = false;
+      state.selectedCode = p.colors[0] || 'A1';
+      patternName.value = item.name || '未命名图纸';
+      switchView('create');
+      showEditor();
+      refreshMeta();
+      renderCanvas();
+      toast('已打开图纸');
+    } catch (err) {
+      console.error(err);
+      toast('这张图纸的数据损坏了，打不开');
+    }
+  }
+
+  function deleteItem(id) {
+    const items = loadLibrary();
+    const item = items.find((it) => it.id === id);
+    if (!item) return;
+    if (!confirm(`删除「${item.name || '未命名图纸'}」？删除后无法恢复。`)) return;
+    const next = items.filter((it) => it.id !== id);
+    try {
+      localStorage.setItem(LIB_KEY, JSON.stringify(next));
+    } catch (err) {
+      toast('删除失败');
+      return;
+    }
+    if (state.libraryId === id) {
+      state.libraryId = null;
+      if (state.pattern) state.dirty = true;
+    }
+    updateLibCount();
+    renderLibrary();
+    toast('已删除');
+  }
+
+  /* ===================== 导出 ===================== */
+  function exportPattern(mode) {
+    const p = state.pattern;
+    if (!p) return;
+    const { counts } = countBeads();
+    const order = p.colors
+      .map((code, i) => ({ code, i, count: counts[i] }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count);
+    const total = order.reduce((s, x) => s + x.count, 0);
+    const full = mode === 'full';
+    const maxDim = Math.max(p.cols, p.rows);
+    const cell = Math.max(10, Math.min(36, Math.floor(4000 / maxDim)));
+    const pad = 26;
+    const gridW = p.cols * cell;
+    const gridH = p.rows * cell;
+    const showCodes = full ? exportCodesInput.checked : false;
+    const ruler = exportRulerInput.checked;
+    const legendCols = full ? Math.max(1, Math.floor(gridW / 170)) : 1;
+    const legendRows = full ? Math.ceil(order.length / legendCols) : 0;
+    const gx = pad;
+    const gy = full ? 92 : 18;
+    const legendTop = gy + gridH + 26;
+    const legendH = full ? (38 + legendRows * 30 + 12) : 0;
+    const W = gridW + pad * 2;
+    const H = full ? legendTop + legendH + 18 : gy + gridH + 18;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    if (full) {
+      ctx.fillStyle = '#2f2a23';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '700 26px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+      ctx.fillText(sanitizeName(patternName.value), pad, 40);
+      ctx.fillStyle = '#8a7e6d';
+      ctx.font = '13px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+      ctx.fillText(`${p.cols} × ${p.rows} 格 · ${order.length} 色 · 共 ${total} 颗豆子 · MARD 221`, pad, 66);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#b3a794';
+      ctx.fillText('豆豆画板', W - pad, 40);
+    }
+
+    const cellW = gridW / p.cols;
+    const cellH = gridH / p.rows;
+    for (let y = 0; y < p.rows; y++) {
+      for (let x = 0; x < p.cols; x++) {
+        const c = p.cells[y * p.cols + x];
+        if (c < 0) continue;
+        ctx.fillStyle = PAL_HEX.get(p.colors[c]) || '#cccccc';
+        ctx.fillRect(gx + x * cellW, gy + y * cellH, cellW + 0.4, cellH + 0.4);
+      }
+    }
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(60,50,40,.16)';
+    ctx.beginPath();
+    for (let x = 0; x <= p.cols; x++) {
+      const xx = Math.round(gx + x * cellW) + 0.5;
+      ctx.moveTo(xx, gy);
+      ctx.lineTo(xx, gy + gridH);
+    }
+    for (let y = 0; y <= p.rows; y++) {
+      const yy = Math.round(gy + y * cellH) + 0.5;
+      ctx.moveTo(gx, yy);
+      ctx.lineTo(gx + gridW, yy);
+    }
+    ctx.stroke();
+
+    if (ruler) {
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(60,50,40,.55)';
+      ctx.beginPath();
+      for (let x = 10; x < p.cols; x += 10) {
+        const xx = Math.round(gx + x * cellW) + 0.5;
+        ctx.moveTo(xx, gy);
+        ctx.lineTo(xx, gy + gridH);
+      }
+      for (let y = 10; y < p.rows; y += 10) {
+        const yy = Math.round(gy + y * cellH) + 0.5;
+        ctx.moveTo(gx, yy);
+        ctx.lineTo(gx + gridW, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(60,50,40,.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(gx, gy, gridW, gridH);
+
+    if (showCodes && cell >= 14) {
+      ctx.font = `700 ${Math.max(7, Math.round(cell * 0.34))}px "Microsoft YaHei","PingFang SC",system-ui,sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let y = 0; y < p.rows; y++) {
+        for (let x = 0; x < p.cols; x++) {
+          const c = p.cells[y * p.cols + x];
+          if (c < 0) continue;
+          const code = p.colors[c];
+          const hex = PAL_HEX.get(code) || '#ffffff';
+          ctx.fillStyle = isLight(hex) ? 'rgba(30,25,20,.85)' : 'rgba(255,255,255,.92)';
+          ctx.fillText(code, gx + x * cellW + cellW / 2, gy + y * cellH + cellH / 2 + cellH * 0.04);
+        }
+      }
+    }
+
+    if (full) {
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#2f2a23';
+      ctx.font = '700 16px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+      ctx.fillText('材料清单', gx, legendTop + 18);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8a7e6d';
+      ctx.font = '12px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+      ctx.fillText(`共 ${order.length} 色 · ${total} 颗`, gx + gridW, legendTop + 18);
+
+      const colW = gridW / legendCols;
+      for (let i = 0; i < order.length; i++) {
+        const col = i % legendCols;
+        const row = (i / legendCols) | 0;
+        const x = gx + col * colW;
+        const y = legendTop + 38 + row * 30;
+        ctx.fillStyle = PAL_HEX.get(order[i].code) || '#cccccc';
+        ctx.fillRect(x, y, 18, 18);
+        ctx.strokeStyle = 'rgba(60,50,40,.25)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, 17, 17);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#2f2a23';
+        ctx.font = '700 13px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+        ctx.fillText(order[i].code, x + 26, y + 9);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#8a7e6d';
+        ctx.font = '12px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+        ctx.fillText(`${order[i].count} 颗`, x + colW - 8, y + 9);
+      }
+
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#b3a794';
+      ctx.font = '10px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+      ctx.fillText('色卡：MARD 221 · 屏幕色仅供参考，请以实物色卡为准', W - pad, H - 8);
+    }
+
+    const baseName = sanitizeName(patternName.value);
+    const file = full ? `${baseName}-色号图纸.png` : `${baseName}-效果图.png`;
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        toast('导出失败了，图纸太大可以试试小一点的尺寸');
+        return;
+      }
+      downloadBlob(blob, file);
+      toast(full ? '已导出带色号图纸' : '已导出效果图');
+    }, 'image/png');
+  }
+
+  function exportCsv() {
+    const p = state.pattern;
+    if (!p) return;
+    const { counts } = countBeads();
+    const order = p.colors
+      .map((code, i) => ({ code, count: counts[i] }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count);
+    const total = order.reduce((s, x) => s + x.count, 0);
+    let csv = '\uFEFF色号,颜色(屏幕参考),颗数\r\n';
+    for (const { code, count } of order) {
+      csv += `${code},${(PAL_HEX.get(code) || '').toUpperCase()},${count}\r\n`;
+    }
+    csv += `合计,,${total}\r\n`;
+    const baseName = sanitizeName(patternName.value);
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${baseName}-材料清单.csv`);
+    toast('已导出材料清单 CSV');
+  }
+
+  /* ===================== 视图切换 ===================== */
+  function switchView(name) {
+    viewCreate.hidden = name !== 'create';
+    viewLibrary.hidden = name !== 'library';
+    tabs.forEach((t) => t.classList.toggle('active', t.dataset.view === name));
+    if (name === 'library') renderLibrary();
+    else if (state.pattern && !editor.hidden) requestAnimationFrame(renderCanvas);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ===================== 事件 ===================== */
+  function bindEvents() {
+    tabs.forEach((tab) => tab.addEventListener('click', () => switchView(tab.dataset.view)));
+
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (f) loadImageFile(f);
+    });
+    dropzone.addEventListener('click', (e) => {
+      if (e.target.closest('#changeImg')) return;
+      fileInput.value = '';
+      fileInput.click();
+    });
+    changeImg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.value = '';
+      fileInput.click();
+    });
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.value = '';
+        fileInput.click();
+      }
+    });
+    ['dragenter', 'dragover'].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+    });
+    dropzone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) loadImageFile(f);
+    });
+    document.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.kind === 'file' && it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) {
+            e.preventDefault();
+            loadImageFile(f);
+            break;
+          }
+        }
+      }
+    });
+
+    colsInput.addEventListener('input', syncPresets);
+    rowsInput.addEventListener('input', syncPresets);
+    generateBtn.addEventListener('click', generate);
+    regenBtn.addEventListener('click', () => {
+      if (state.image) generate();
+      else toast('先选一张图片');
+    });
+    patternName.addEventListener('input', () => {
+      if (state.pattern) state.dirty = true;
+    });
+
+    toolButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!state.pattern) return;
+        state.tool = btn.dataset.tool;
+        updateToolUI();
+        updateCurrentColor();
+      });
+    });
+    undoBtn.addEventListener('click', undo);
+    redoBtn.addEventListener('click', redo);
+    beadModeInput.addEventListener('change', () => {
+      state.beadMode = beadModeInput.checked;
+      if (state.pattern) {
+        renderCanvas();
+        refreshMeta();
+      }
+    });
+
+    zoomOut.addEventListener('click', () => {
+      const i = ZOOMS.indexOf(state.zoom);
+      if (i > 0) setZoom(ZOOMS[i - 1]);
+    });
+    zoomIn.addEventListener('click', () => {
+      const i = ZOOMS.indexOf(state.zoom);
+      if (i < ZOOMS.length - 1) setZoom(ZOOMS[i + 1]);
+    });
+    zoomFit.addEventListener('click', () => {
+      setZoom(1);
+      canvasWrap.scrollTop = 0;
+      canvasWrap.scrollLeft = 0;
+    });
+
+    currentColorBtn.addEventListener('click', openPalette);
+    closePalette.addEventListener('click', () => paletteDialog.close());
+    paletteList.addEventListener('click', (e) => {
+      const btn = e.target.closest('.swatch-btn');
+      if (!btn) return;
+      selectColor(btn.dataset.code);
+      paletteDialog.close();
+    });
+    paletteDialog.addEventListener('click', (e) => {
+      if (e.target === paletteDialog) paletteDialog.close();
+    });
+
+    materialList.addEventListener('click', (e) => {
+      const btn = e.target.closest('.material-item');
+      if (!btn) return;
+      selectColor(btn.dataset.code);
+    });
+
+    exportBtn.addEventListener('click', () => { if (state.pattern) exportPattern('full'); });
+    exportCleanBtn.addEventListener('click', () => { if (state.pattern) exportPattern('clean'); });
+    exportCsvBtn.addEventListener('click', () => { if (state.pattern) exportCsv(); });
+    saveBtn.addEventListener('click', saveToLibrary);
+
+    libraryGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const card = btn.closest('.lib-card');
+      if (!card) return;
+      const id = card.dataset.id;
+      if (btn.dataset.action === 'open') openItem(id);
+      else if (btn.dataset.action === 'delete') deleteItem(id);
+    });
+    goCreateBtn.addEventListener('click', () => switchView('create'));
+
+    patternCanvas.addEventListener('pointerdown', handlePointerDown);
+    patternCanvas.addEventListener('pointermove', handlePointerMove);
+    patternCanvas.addEventListener('pointerup', handlePointerUp);
+    patternCanvas.addEventListener('pointercancel', handlePointerUp);
+
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && key === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const map = { b: 'brush', e: 'eraser', f: 'fill', i: 'pick' };
+        if (map[key] && state.pattern) {
+          state.tool = map[key];
+          updateToolUI();
+          updateCurrentColor();
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (!state.pattern || viewCreate.hidden) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderCanvas, 80);
+    });
+    window.addEventListener('beforeunload', (e) => {
+      if (state.dirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  }
+
+  /* ===================== 初始化 ===================== */
+  buildPresets();
+  buildPalette();
+  bindEvents();
+  updateLibCount();
+  updateCurrentColor();
+  updateToolUI();
+  switchView('create');
+})();
+</script>
+</body>
+</html>
