@@ -506,7 +506,7 @@
             <div class="export-card">
               <h3>导出 / 保存</h3>
               <label class="check"><input type="checkbox" id="exportCodes" checked> 图纸上标注色号</label>
-              <label class="check"><input type="checkbox" id="exportRuler" checked> 每 10 格加粗辅助线</label>
+              <label class="check"><input type="checkbox" id="exportRuler" checked> 5 格虚线 / 10 格实线辅助线</label>
               <button id="exportBtn" class="primary" type="button">⬇ 导出图纸 PNG</button>
               <button id="exportCleanBtn" class="ghost" type="button">⬇ 只导出效果图</button>
               <button id="exportCsvBtn" class="ghost" type="button">🧾 导出材料清单 CSV</button>
@@ -525,7 +525,7 @@
         <li>屏幕上的色号和实物会有色差，正式备豆前最好对照手头的色卡；不同品牌的色号不通用。</li>
         <li>本工具接入了 MARD、COCO、黄豆豆、卡卡、漫漫、咪小窝、盼盼、小舞 8 个公开色卡；实物颜色以你买的豆子为准。</li>
         <li>熨烫时垫上烘焙纸，按豆子包装建议的温度操作，先小范围试烫，再整张熨。</li>
-        <li>拼大图时打开「拼豆模式」点格子打卡；导出时打开「每 10 格加粗辅助线」，数行更不容易串行。</li>
+        <li>拼大图时打开「拼豆模式」点格子打卡；导出时打开「5 格虚线 / 10 格实线辅助线」，数行更不容易串行。</li>
         <li>图纸库存在浏览器里，换设备或清浏览器数据会消失，重要的图纸记得导出 PNG 备份。</li>
       </ul>
     </section>
@@ -1241,21 +1241,44 @@
     }
     ctx.stroke();
 
-    if (p.cols > 10 || p.rows > 10) {
-      ctx.lineWidth = Math.max(1.4, k * 1.5);
-      ctx.strokeStyle = 'rgba(70,58,44,0.5)';
+    if (p.cols > 5 || p.rows > 5) {
+      // 每 5 格一条虚线（中格子），每 10 格保留实线大格子
+      ctx.save();
+      ctx.lineWidth = Math.max(1, k * 1.0);
+      ctx.strokeStyle = 'rgba(70,58,44,0.4)';
+      ctx.setLineDash([Math.max(2.5, k * 2.2), Math.max(2, k * 2.0)]);
       ctx.beginPath();
-      for (let x = 10; x < p.cols; x += 10) {
+      for (let x = 5; x < p.cols; x += 5) {
+        if (x % 10 === 0) continue;
         const xx = Math.round(x * cellW) + 0.5;
         ctx.moveTo(xx, 0);
         ctx.lineTo(xx, pxH);
       }
-      for (let y = 10; y < p.rows; y += 10) {
+      for (let y = 5; y < p.rows; y += 5) {
+        if (y % 10 === 0) continue;
         const yy = Math.round(y * cellH) + 0.5;
         ctx.moveTo(0, yy);
         ctx.lineTo(pxW, yy);
       }
       ctx.stroke();
+      ctx.restore();
+
+      if (p.cols > 10 || p.rows > 10) {
+        ctx.lineWidth = Math.max(1.4, k * 1.5);
+        ctx.strokeStyle = 'rgba(70,58,44,0.55)';
+        ctx.beginPath();
+        for (let x = 10; x < p.cols; x += 10) {
+          const xx = Math.round(x * cellW) + 0.5;
+          ctx.moveTo(xx, 0);
+          ctx.lineTo(xx, pxH);
+        }
+        for (let y = 10; y < p.rows; y += 10) {
+          const yy = Math.round(y * cellH) + 0.5;
+          ctx.moveTo(0, yy);
+          ctx.lineTo(pxW, yy);
+        }
+        ctx.stroke();
+      }
     }
 
     if (cssCell >= 18) {
@@ -1927,6 +1950,26 @@
     ctx.stroke();
 
     if (ruler) {
+      ctx.save();
+      ctx.setLineDash([Math.max(4, cell * 0.16), Math.max(3, cell * 0.12)]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(60,50,40,.45)';
+      ctx.beginPath();
+      for (let x = 5; x < p.cols; x += 5) {
+        if (x % 10 === 0) continue;
+        const xx = Math.round(gx + x * cellW) + 0.5;
+        ctx.moveTo(xx, gy);
+        ctx.lineTo(xx, gy + gridH);
+      }
+      for (let y = 5; y < p.rows; y += 5) {
+        if (y % 10 === 0) continue;
+        const yy = Math.round(gy + y * cellH) + 0.5;
+        ctx.moveTo(gx, yy);
+        ctx.lineTo(gx + gridW, yy);
+      }
+      ctx.stroke();
+      ctx.restore();
+
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = 'rgba(60,50,40,.55)';
       ctx.beginPath();
