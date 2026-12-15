@@ -237,6 +237,8 @@
     box-shadow:0 2px 10px rgba(80,55,25,.08);
     touch-action:none;cursor:crosshair;background:#fffdf9;
   }
+  #patternCanvas.pan-mode{cursor:grab}
+  #patternCanvas.pan-mode.pan-dragging{cursor:grabbing}
 
   .workspace-bottom{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:16px;align-items:start}
   .material-card,.export-card{background:#fbf7f0;border:1px solid #efe5d6;border-radius:14px;padding:14px}
@@ -463,6 +465,7 @@
               <button class="tool" data-tool="eraser" type="button" title="橡皮（快捷键 E）">🧽 橡皮</button>
               <button class="tool" data-tool="fill" type="button" title="填充（快捷键 F）">🪣 填充</button>
               <button class="tool" data-tool="pick" type="button" title="吸色（快捷键 I）">💧 吸色</button>
+              <button class="tool" data-tool="pan" type="button" title="拖动图纸（快捷键 H）">✋ 拖动</button>
             </div>
             <div class="tool-group">
               <button id="undoBtn" class="tool" type="button" title="撤销（Ctrl+Z）">↩︎ 撤销</button>
@@ -741,6 +744,12 @@
     libraryId: null,
     dirty: false,
     painting: false,
+    panning: false,
+    panPointerId: null,
+    panStartX: 0,
+    panStartY: 0,
+    panStartLeft: 0,
+    panStartTop: 0,
     pendingSnapshot: null,
     lastCell: -1,
   };
@@ -993,6 +1002,8 @@
       state.beadMode = false;
       state.pendingSnapshot = null;
       state.painting = false;
+      state.panning = false;
+      state.panPointerId = null;
       state.lastCell = -1;
       state.dirty = true;
       state.selectedCode = p.colors[0] || brand.colors[0][0];
@@ -1115,7 +1126,9 @@
     currentSwatch.style.background = brand.hexMap.get(state.selectedCode) || '#cccccc';
     currentCode.textContent = state.selectedCode;
     currentBrand.textContent = brandText(brand);
-    if (state.beadMode) {
+    if (state.tool === 'pan') {
+      modeHint.textContent = '拖动图纸：按住画布移动；滚轮或 − / + 缩放';
+    } else if (state.beadMode) {
       modeHint.textContent = '点格子标记已拼，再点一下取消';
     } else if (state.tool === 'eraser') {
       modeHint.textContent = '橡皮：点格子清空';
@@ -1133,6 +1146,9 @@
       btn.classList.toggle('active', btn.dataset.tool === state.tool);
     });
     beadModeInput.checked = state.beadMode;
+    const panActive = state.tool === 'pan';
+    patternCanvas.classList.toggle('pan-mode', panActive);
+    if (!panActive) patternCanvas.classList.remove('pan-dragging');
   }
   function updateUndoButtons() {
     undoBtn.disabled = !state.pattern || state.undoStack.length === 0;
@@ -1145,6 +1161,26 @@
     state.zoom = z;
     updateZoomLabel();
     if (state.pattern && !viewCreate.hidden) renderCanvas();
+  }
+  function nextZoom(current, direction) {
+    if (direction > 0) return ZOOMS.find((z) => z > current + 0.001) || null;
+    for (let i = ZOOMS.length - 1; i >= 0; i--) {
+      if (ZOOMS[i] < current - 0.001) return ZOOMS[i];
+    }
+    return null;
+  }
+  function zoomAt(z, clientX, clientY) {
+    if (!state.pattern) return;
+    const rect = patternCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const fx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const fy = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+    state.zoom = z;
+    updateZoomLabel();
+    renderCanvas();
+    const nextRect = patternCanvas.getBoundingClientRect();
+    canvasWrap.scrollLeft += nextRect.left + fx * nextRect.width - clientX;
+    canvasWrap.scrollTop += nextRect.top + fy * nextRect.height - clientY;
   }
 
   /* ===================== 绘制 ===================== */
@@ -1335,11 +1371,34 @@
     return changed;
   }
 
+  function startPan(e) {
+    if (state.panning) {
+      e.preventDefault();
+      return;
+    }
+    state.painting = false;
+    state.pendingSnapshot = null;
+    state.lastCell = -1;
+    state.panning = true;
+    state.panPointerId = e.pointerId;
+    state.panStartX = e.clientX;
+    state.panStartY = e.clientY;
+    state.panStartLeft = canvasWrap.scrollLeft;
+    state.panStartTop = canvasWrap.scrollTop;
+    try { patternCanvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    patternCanvas.classList.add('pan-dragging');
+    e.preventDefault();
+  }
+
   function handlePointerDown(e) {
     if (!state.pattern) return;
     const idx = cellFromEvent(e);
     if (idx < 0) return;
 
+    if (state.tool === 'pan') {
+      startPan(e);
+      return;
+    }
     if (state.beadMode) {
       toggleDone(idx);
       e.preventDefault();
@@ -1369,13 +1428,28 @@
   }
 
   function handlePointerMove(e) {
-    if (!state.painting || !state.pattern) return;
+    if (!state.pattern) return;
+    if (state.panning) {
+      if (e.pointerId !== state.panPointerId) return;
+      canvasWrap.scrollLeft = state.panStartLeft - (e.clientX - state.panStartX);
+      canvasWrap.scrollTop = state.panStartTop - (e.clientY - state.panStartY);
+      e.preventDefault();
+      return;
+    }
+    if (!state.painting) return;
     const idx = cellFromEvent(e);
     if (idx < 0 || idx === state.lastCell) return;
     if (strokeTo(idx)) scheduleCanvasRender();
   }
 
-  function handlePointerUp() {
+  function handlePointerUp(e) {
+    if (state.panning) {
+      if (e && e.pointerId !== undefined && e.pointerId !== state.panPointerId) return;
+      state.panning = false;
+      state.panPointerId = null;
+      patternCanvas.classList.remove('pan-dragging');
+      return;
+    }
     if (!state.painting) return;
     state.painting = false;
     state.pendingSnapshot = null;
@@ -1738,6 +1812,8 @@
       state.redoStack = [];
       state.pendingSnapshot = null;
       state.painting = false;
+      state.panning = false;
+      state.panPointerId = null;
       state.lastCell = -1;
       state.dirty = false;
       state.selectedCode = p.colors[0] || getBrand(p.brand).colors[0][0];
@@ -2116,6 +2192,12 @@
     patternCanvas.addEventListener('pointermove', handlePointerMove);
     patternCanvas.addEventListener('pointerup', handlePointerUp);
     patternCanvas.addEventListener('pointercancel', handlePointerUp);
+    canvasWrap.addEventListener('wheel', (e) => {
+      if (!state.pattern || state.tool !== 'pan' || !e.deltaY) return;
+      e.preventDefault();
+      const next = nextZoom(state.zoom, e.deltaY < 0 ? 1 : -1);
+      if (next) zoomAt(next, e.clientX, e.clientY);
+    }, { passive: false });
 
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
@@ -2133,7 +2215,7 @@
         return;
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-        const map = { b: 'brush', e: 'eraser', f: 'fill', i: 'pick' };
+        const map = { b: 'brush', e: 'eraser', f: 'fill', i: 'pick', h: 'pan' };
         if (map[key] && state.pattern) {
           state.tool = map[key];
           updateToolUI();
